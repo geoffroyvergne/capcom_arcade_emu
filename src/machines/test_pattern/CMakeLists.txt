@@ -1,0 +1,2 @@
+add_library(machine_test_pattern STATIC test_pattern_machine.cpp)
+target_link_libraries(machine_test_pattern PUBLIC emu_common PRIVATE emu_warnings)

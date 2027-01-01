@@ -1,0 +1,2 @@
+add_library(cpu_mips_r3000a STATIC mips_r3000a.cpp mips_r3000a_ops.cpp)
+target_link_libraries(cpu_mips_r3000a PUBLIC emu_common PRIVATE emu_warnings)
