@@ -6,6 +6,8 @@ add_library(emu_frontend STATIC
   input_manager.cpp
   menu.cpp
   menu_screen.cpp
+  slowdown_report.cpp
+  thread_priority.cpp
   video_output.cpp)
 target_link_libraries(emu_frontend PUBLIC emu_common SDL2::SDL2-static
   PRIVATE machine_cps1 machine_cps2 machine_zn2 emu_warnings)

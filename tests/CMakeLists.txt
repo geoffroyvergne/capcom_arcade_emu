@@ -20,6 +20,7 @@ add_executable(emu_tests
   frontend/game_library_test.cpp
   frontend/input_manager_test.cpp
   frontend/menu_test.cpp
+  frontend/slowdown_report_test.cpp
   frontend/video_output_test.cpp
   machines/cps1_ppu_test.cpp
   machines/cps1_sound_test.cpp

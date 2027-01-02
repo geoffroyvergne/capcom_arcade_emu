@@ -8,8 +8,11 @@ namespace emu::frontend {
 namespace {
 
 constexpr Uint16 kDeviceBufferFrames = 512;
-constexpr uint32_t kRingDurationMs = 100;   // upper bound on latency
+constexpr uint32_t kRingDurationMs = 150;   // upper bound on latency
 constexpr uint32_t kTargetDurationMs = 45;  // cushion against frame-time jitter
+constexpr uint32_t kTargetStepMs = 15;
+constexpr uint32_t kMaxTargetMs = 120;
+constexpr uint32_t kGapMemoryMs = 10'000;
 constexpr double kMaxSpeedChange = 0.01;
 
 std::size_t framesFor(uint32_t sampleRate, uint32_t milliseconds) {
@@ -19,10 +22,12 @@ std::size_t framesFor(uint32_t sampleRate, uint32_t milliseconds) {
 } // namespace
 
 AudioOutput::AudioOutput(uint32_t sampleRate) 
-    : ring_(framesFor(sampleRate, kRingDurationMs)),
-      targetFrames_(framesFor(sampleRate, kTargetDurationMs)) {
+    : ring_(framesFor(sampleRate, kRingDurationMs)), sampleRate_(sampleRate),
+      reserve_(framesFor(sampleRate, kTargetDurationMs), framesFor(sampleRate, kTargetStepMs),
+               framesFor(sampleRate, kMaxTargetMs), framesFor(sampleRate, kGapMemoryMs)),
+      targetFrames_(reserve_.target()) {
     constexpr std::array<int16_t, AudioRingBuffer::kChannels> kSilence{};
-    for (std::size_t i = 0; i < targetFrames_; ++i) {
+    for (std::size_t i = 0; i < reserve_.target(); ++i) {
         ring_.write(kSilence);
     }
 
@@ -52,14 +57,38 @@ double AudioOutput::speedFor(std::size_t waitingFrames, std::size_t targetFrames
     return 1.0 + kMaxSpeedChange * std::clamp(missing, -1.0, 1.0);
 }
 
+std::string AudioOutput::deviceName() {
+    char* name = nullptr;
+    SDL_AudioSpec spec{};
+    if (SDL_GetDefaultAudioInfo(&name, &spec, 0) != 0 || name == nullptr) {
+        return "unknown";
+    }
+    const std::string result = std::string(name) + ", " + std::to_string(spec.freq) + " Hz";
+    SDL_free(name);
+    return result;
+}
+
+void AudioOutput::play(std::span<int16_t> output) {
+    if (isRefilling_ && ring_.availableFrames() >= reserve_.target()) {
+        isRefilling_ = false;
+    }
+    const std::size_t count = isRefilling_ ? 0 : ring_.read(output);
+    reserve_.played(count / AudioRingBuffer::kChannels);
+    if (count < output.size()) {
+        if (!isRefilling_) {
+            reserve_.gapStarted();
+            targetFrames_.store(reserve_.target(), std::memory_order_relaxed);
+        }
+        std::ranges::fill(output.subspan(count), int16_t{0});
+        isRefilling_ = true;
+        missingFrames_.fetch_add((output.size() - count) / AudioRingBuffer::kChannels,
+                                 std::memory_order_relaxed);
+    }
+}
+
 void SDLCALL AudioOutput::callback(void* userdata, Uint8* stream, int length) {
-    auto& self = *static_cast<AudioOutput*>(userdata);
-    const std::span<int16_t> output(reinterpret_cast<int16_t*>(stream),
-                                    static_cast<std::size_t>(length) / sizeof(int16_t));
-    const std::size_t count = self.ring_.read(output);
-    std::ranges::fill(output.subspan(count), int16_t{0});
-    self.missingFrames_.fetch_add((output.size() - count) / AudioRingBuffer::kChannels,
-                                  std::memory_order_relaxed);
+    static_cast<AudioOutput*>(userdata)->play(
+        {reinterpret_cast<int16_t*>(stream), static_cast<std::size_t>(length) / sizeof(int16_t)});
 }
 
 } // namespace emu::frontend

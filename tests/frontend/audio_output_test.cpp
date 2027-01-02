@@ -30,5 +30,19 @@ TEST(AudioOutput, BufferSettlesWhenTheMachineGivesTooFewSamples) {
     EXPECT_GT(lowest, kTarget * 0.75);
 }
 
+TEST(SoundReserve, GrowsOnlyWhenGapsComeBack) {
+    SoundReserve reserve(45, 15, 70, 1000);
+    reserve.gapStarted();
+    EXPECT_EQ(reserve.target(), 45U);
+    reserve.played(5000);
+    reserve.gapStarted();
+    EXPECT_EQ(reserve.target(), 45U);
+    reserve.played(500);
+    reserve.gapStarted();
+    EXPECT_EQ(reserve.target(), 60U);
+    reserve.gapStarted();
+    EXPECT_EQ(reserve.target(), 70U);
+}
+
 } // namespace
 } // namespace emu::frontend

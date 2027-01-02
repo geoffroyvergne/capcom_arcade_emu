@@ -21,6 +21,9 @@ public:
 
     // pixels must hold exactly width * height packed 0xRRGGBBAA values.
     void present(std::span<const uint32_t> pixels);
+    // Size and refresh rate of the screen that shows the window.
+    std::string screenDescription() const;
+
     void toggleFullscreen();
 
     // Asks for the keyboard, if another window has it. macOS often leaves it to the terminal

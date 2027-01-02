@@ -81,6 +81,15 @@ void VideoOutput::present(std::span<const uint32_t> pixels) {
     SDL_RenderPresent(renderer_.get());
 }
 
+std::string VideoOutput::screenDescription() const {
+    SDL_DisplayMode mode{};
+    if (SDL_GetCurrentDisplayMode(SDL_GetWindowDisplayIndex(window_.get()), &mode) != 0) {
+        return "unknown";
+    }
+    return std::to_string(mode.w) + "x" + std::to_string(mode.h) + " at " +
+           std::to_string(mode.refresh_rate) + " Hz";
+}
+
 void VideoOutput::toggleFullscreen() {
     const bool fullscreen =
         (SDL_GetWindowFlags(window_.get()) & SDL_WINDOW_FULLSCREEN_DESKTOP) != 0;

@@ -1,11 +1,19 @@
 #include "frontend/application.hpp"
 
 #include "frontend/frame_pacer.hpp"
+#include "frontend/slowdown_report.hpp"
+#include "frontend/thread_priority.hpp"
 
+#include <algorithm>
 #include <exception>
 #include <string>
 
 namespace emu::frontend {
+namespace {
+
+constexpr uint64_t kStartupFrames = 60; // opening the gamepads delays the first frames
+
+} // namespace
 
 Application::Application(IMachine& machine, VideoOutput& video, InputManager& input)
     : machine_(machine), video_(video), input_(input) {
@@ -18,23 +26,50 @@ Application::Application(IMachine& machine, VideoOutput& video, InputManager& in
 }
 
 StopReason Application::run(std::optional<uint64_t> frameLimit) {
-    FramePacer pacer(machine_.videoSpec().refreshHz, FramePacer::Clock::now());
+    using Clock = FramePacer::Clock;
+    useRealTimePriority();
+    FramePacer pacer(machine_.videoSpec().refreshHz, Clock::now());
+    SlowdownReport report(pacer.period());
+    uint64_t startupSilence = 0;
+    StopReason reason = StopReason::FrameLimit;
+    Clock::time_point start = Clock::now();
     for (uint64_t frame = 0; !frameLimit || frame < *frameLimit; ++frame) {
-        if (const auto reason = processEvents()) {
-            return *reason;
+        if (const auto stop = processEvents()) {
+            reason = *stop;
+            break;
         }
-        machine_.runFrame(input_.poll());
+        const InputState inputs = input_.poll();
+        const Clock::time_point polled = Clock::now();
+        machine_.runFrame(inputs);
         if (audio_) {
             pacer.setSpeed(audio_->machineSpeed()); // before the samples of this frame
             audio_->queue(machine_.audioSamples());
         }
-        video_.present(machine_.framebuffer());
+        const Clock::time_point emulated = Clock::now();
+        if (pacer.shouldDisplay()) {
+            video_.present(machine_.framebuffer());
+        } else {
+            report.addSkippedPicture();
+        }
         if (frame == 0) {
             video_.requestFocus();
         }
+        const Clock::time_point presented = Clock::now();
         pacer.waitForNextFrame();
+        const Clock::time_point end = Clock::now();
+        report.add({polled - start, emulated - polled, presented - emulated, end - presented});
+        start = end;
+        if (frame == kStartupFrames && audio_) {
+            startupSilence = audio_->missingMilliseconds();
+        }
     }
-    return StopReason::FrameLimit;
+    const uint64_t silence = audio_ ? audio_->missingMilliseconds() : 0;
+    const std::string text = report.text(silence - std::min(silence, startupSilence));
+    if (!text.empty()) {
+        SDL_Log("%s Screen: %s. Sound output: %s.", text.c_str(),
+                video_.screenDescription().c_str(), AudioOutput::deviceName().c_str());
+    }
+    return reason;
 }
 
 std::optional<StopReason> Application::processEvents() {

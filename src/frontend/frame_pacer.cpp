@@ -6,6 +6,7 @@
 namespace emu::frontend {
 namespace {
 
+constexpr std::chrono::milliseconds kLateness{3}; // less is caught up unnoticed
 constexpr int kMaxLateFrames = 4;
 // The OS may wake us late, so sleep short of the deadline and yield for the rest.
 constexpr std::chrono::microseconds kSleepMargin{1500};
@@ -30,10 +31,20 @@ void FramePacer::setSpeed(double speed) {
 
 FramePacer::Clock::time_point FramePacer::advance(Clock::time_point now) {
     deadline_ += step_;
+    isLate_ = now - deadline_ > kLateness;
     if (now - deadline_ > period_ * kMaxLateFrames) {
         deadline_ = now;
     }
     return deadline_;
+}
+
+bool FramePacer::shouldDisplay() {
+    if (isLate_ && skipped_ < kMaxSkipped) {
+        ++skipped_;
+        return false;
+    }
+    skipped_ = 0;
+    return true;
 }
 
 void FramePacer::waitForNextFrame() {
