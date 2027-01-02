@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <utility>
 
 namespace emu::frontend {
 namespace {
@@ -60,6 +61,41 @@ TEST(InputManager, GamepadWorksWithoutTheKeyboard) {
     SDL_JoystickDetachVirtual(device);
 }
 
+TEST(InputManager, MapsGamepadButtons) {
+    InputManager input;
+    const auto pump = [&input] {
+        SDL_Event event;
+        while (SDL_PollEvent(&event) != 0) {
+            input.handleEvent(event);
+        }
+    };
+    const int device = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
+                                                 SDL_CONTROLLER_AXIS_MAX,
+                                                 SDL_CONTROLLER_BUTTON_MAX, 0);
+    ASSERT_GE(device, 0) << SDL_GetError();
+    const SDL_JoystickID id = SDL_JoystickGetDeviceInstanceID(device);
+    pump();
+    SDL_Joystick* joystick = SDL_JoystickFromInstanceID(id);
+    ASSERT_NE(joystick, nullptr);
+
+    constexpr std::array<std::pair<SDL_GameControllerButton, PlayerButton>, 5> kExpected{{
+        {SDL_CONTROLLER_BUTTON_Y, PlayerButton::Button1}, // shoot
+        {SDL_CONTROLLER_BUTTON_B, PlayerButton::Button2}, // jump
+        {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, PlayerButton::Button3},
+        {SDL_CONTROLLER_BUTTON_X, PlayerButton::Button4},
+        {SDL_CONTROLLER_BUTTON_A, PlayerButton::Button5},
+    }};
+    for (const auto& [source, button] : kExpected) {
+        SDL_JoystickSetVirtualButton(joystick, source, 1);
+        pump();
+        InputState expected;
+        expected.players[0].press(button);
+        EXPECT_EQ(input.poll(), expected) << "gamepad button " << source;
+        SDL_JoystickSetVirtualButton(joystick, source, 0);
+    }
+    SDL_JoystickDetachVirtual(device);
+}
+
 // Drives a virtual SDL gamepad through connect, poll and disconnect.
 TEST(InputManager, ReadsHotPluggedGamepad) {
     InputManager input;
@@ -81,7 +117,7 @@ TEST(InputManager, ReadsHotPluggedGamepad) {
     ASSERT_NE(joystick, nullptr) << "InputManager did not open the gamepad";
     // Real gamepads on the host may occupy earlier slots.
     const int slotCount = static_cast<int>(kMaxPlayers);
-    SDL_JoystickSetVirtualButton(joystick, SDL_CONTROLLER_BUTTON_X, 1);
+    SDL_JoystickSetVirtualButton(joystick, SDL_CONTROLLER_BUTTON_Y, 1);
     SDL_JoystickSetVirtualAxis(joystick, SDL_CONTROLLER_AXIS_LEFTX, -32768);
     pump();
 

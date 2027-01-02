@@ -16,7 +16,7 @@ MenuInput readInput(const InputManager& devices) {
             .previousGroup = isHeld(PlayerButton::Left),
             .nextGroup = isHeld(PlayerButton::Right),
             .confirm = isHeld(PlayerButton::Start) || isHeld(PlayerButton::Button1) ||
-                       isHeld(PlayerButton::Button4) || keys[SDL_SCANCODE_RETURN] != 0 ||
+                       isHeld(PlayerButton::Button5) || keys[SDL_SCANCODE_RETURN] != 0 ||
                        keys[SDL_SCANCODE_KP_ENTER] != 0 || keys[SDL_SCANCODE_SPACE] != 0};
 }
 

@@ -137,8 +137,8 @@ void printControls() {
               "  insert coin    5                                        Back, Select or -\n"
               "  start          1                                        Start or +\n"
               "  move           arrows                                   D-pad or left stick\n"
-              "  buttons 1-3    A S D                                    left, top, R1\n"
-              "  buttons 4-6    Z X C                                    bottom, right, R2\n"
+              "  buttons 1-3    A S D                                    Y, B, R1\n"
+              "  buttons 4-6    Z X C                                    X, A, R2\n"
               "  player 2       I J K L, keypad 1-6, 2 (start), 6 (coin) second gamepad\n"
               "  F3 reset, F11 full screen, F2 test menu, Esc quit\n"
               "Some games need 2 coins before they start.");

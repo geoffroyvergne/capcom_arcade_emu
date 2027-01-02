@@ -47,17 +47,18 @@ struct PadBinding {
     PlayerButton button;
 };
 
-// Punches on the top row (X, Y, R1), kicks on the bottom row (A, B, R2).
+// By the label of the buttons. Most games shoot with button 1 (Y) and jump with button 2 (B).
+// In fighting games, punches are Y, B, R1 and kicks are X, A, R2.
 constexpr PadBinding kPadBindings[] = {
     {SDL_CONTROLLER_BUTTON_DPAD_UP, PlayerButton::Up},
     {SDL_CONTROLLER_BUTTON_DPAD_DOWN, PlayerButton::Down},
     {SDL_CONTROLLER_BUTTON_DPAD_LEFT, PlayerButton::Left},
     {SDL_CONTROLLER_BUTTON_DPAD_RIGHT, PlayerButton::Right},
-    {SDL_CONTROLLER_BUTTON_X, PlayerButton::Button1},
-    {SDL_CONTROLLER_BUTTON_Y, PlayerButton::Button2},
+    {SDL_CONTROLLER_BUTTON_Y, PlayerButton::Button1},
+    {SDL_CONTROLLER_BUTTON_B, PlayerButton::Button2},
     {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, PlayerButton::Button3},
-    {SDL_CONTROLLER_BUTTON_A, PlayerButton::Button4},
-    {SDL_CONTROLLER_BUTTON_B, PlayerButton::Button5},
+    {SDL_CONTROLLER_BUTTON_X, PlayerButton::Button4},
+    {SDL_CONTROLLER_BUTTON_A, PlayerButton::Button5},
     {SDL_CONTROLLER_BUTTON_START, PlayerButton::Start},
     {SDL_CONTROLLER_BUTTON_BACK, PlayerButton::Coin},
 };
